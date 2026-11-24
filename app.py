@@ -1,8 +1,10 @@
+import os
+
 from flask import Flask, request, redirect, session, render_template, url_for
 from database import get_db, init_db
 
 app = Flask(__name__)
-app.secret_key = "demo-secret-key"
+app.secret_key = os.environ.get("SECRET_KEY", "demo-secret-key")
 
 
 @app.route("/")
@@ -63,14 +65,15 @@ def transfer():
     if "user" not in session:
         return redirect(url_for("login"))
 
-
     receiver = request.form.get("receiver", "").strip()
     try:
         amount = float(request.form.get("amount", ""))
     except ValueError:
         return redirect(url_for("dashboard", message="Transfer failed: enter a valid amount."))
-    sender = session["user"]
 
+    amount = round(amount, 2)
+
+    sender = session["user"]
     conn = get_db()
     sender_row = conn.execute(
         "SELECT * FROM users WHERE username = ?", (sender,)
@@ -82,7 +85,8 @@ def transfer():
     if receiver_row is None:
         conn.close()
         return redirect(url_for("dashboard", message="Transfer failed: user not found."))
-    if amount <= 0 or amount > sender_row["balance"]:
+
+    if not (0 < amount <= sender_row["balance"]):
         conn.close()
         return redirect(url_for("dashboard", message="Transfer failed: invalid amount."))
 
@@ -103,6 +107,8 @@ def transfer():
 
 @app.route("/reset")
 def reset():
+    if request.args.get("key") != "demo123":
+        return "Forbidden", 403
     init_db()
     session.clear()
     return redirect(url_for("login"))
