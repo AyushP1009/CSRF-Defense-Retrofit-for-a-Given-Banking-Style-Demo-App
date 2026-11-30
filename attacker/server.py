@@ -15,7 +15,6 @@ def main():
     handler = partial(SimpleHTTPRequestHandler, directory=str(directory))
     server = ThreadingHTTPServer(("127.0.0.1", 8000), handler)
     print("Attacker demo: http://localhost:8000")
-    print("Use only with the local fake bank at http://localhost:5000")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
