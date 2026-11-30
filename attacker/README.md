@@ -35,6 +35,3 @@ Reset fake data by stopping the bank and running `python database.py` again (whi
 ## Important SameSite details
 
 `localhost:5000` and `localhost:8000` are **different origins but the same site** under the browser's SameSite rules. This setup is an effective baseline for demonstrating **CSRF token failure**, but it does **not** prove the effect of SameSite=Strict.
-
-For the defense-in-depth cookie demonstration use separate local hostnames / sites, compatible with your browser, and coordinate with Ian on HTTPS, cookie `Secure`, host resolution, and exact security settings. Modern browsers often treat cookies without an explicit SameSite attribute as Lax, which can block cross-site POSTs before they reach token validation. Do not attribute such a failure to CSRF token checking. Do not modify the browser's security protections to force results.
-
