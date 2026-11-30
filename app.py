@@ -147,4 +147,4 @@ def toggle_security():
     return redirect(url_for("dashboard"))
 
 if __name__ == "__main__":
-    app.run(port=5000, debug=True)
+    app.run(host="localhost", port=5000, debug=True)
