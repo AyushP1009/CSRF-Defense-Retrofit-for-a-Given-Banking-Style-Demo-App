@@ -10,7 +10,10 @@
     <img src="{{ url_for('static', filename='bank_img.jpg') }}" style="height:28px; vertical-align:bottom; margin-right:8px;">
     Demo Bank
     <a href="/logout">Log Out</a>
-    <a href="/reset">Reset Demo</a>
+    <form class="header-reset-form" method="POST" action="{{ url_for('reset') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="header-reset-button" type="submit">Reset Demo</button>
+    </form>
     <a href="/toggle-security">Toggle Security</a>
 </div>
 
