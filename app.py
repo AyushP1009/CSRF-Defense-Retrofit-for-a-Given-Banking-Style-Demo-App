@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask, request, redirect, session, render_template, url_for
 from app.csrf import (
     clear_csrf_token,
@@ -8,7 +10,7 @@ from app.csrf import (
 from database import get_db, init_db
 
 app = Flask(__name__)
-app.secret_key = "demo-secret-key"
+app.secret_key = os.environ.get("SECRET_KEY", "demo-secret-key")
 init_csrf(app)
 
 
@@ -22,30 +24,23 @@ def home():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
-
     if request.method == "POST":
         username = request.form["username"]
         password = request.form["password"]
-
         conn = get_db()
         user = conn.execute(
             "SELECT * FROM users WHERE username = ? AND password = ?",
             (username, password),
         ).fetchone()
         conn.close()
-
         if user:
             session.clear()
             generate_csrf_token(session, force_regenerate=True)
             session["user"] = user["username"]
-
             if "security_mode" not in session:
                 session["security_mode"] = "vulnerable"
-
             return redirect(url_for("dashboard"))
-
         error = "Wrong username or password."
-
     return render_template("login.html", error=error)
 
 
@@ -60,7 +55,6 @@ def logout():
 def dashboard():
     if "user" not in session:
         return redirect(url_for("login"))
-
     conn = get_db()
     user = conn.execute(
         "SELECT * FROM users WHERE username = ?", (session["user"],)
@@ -70,11 +64,8 @@ def dashboard():
         (session["user"], session["user"]),
     ).fetchall()
     conn.close()
-
     message = request.args.get("message")
-
     print("Security Mode:", session.get("security_mode"))
-
     return render_template(
         "dashboard.html",
         user=user,
@@ -95,8 +86,10 @@ def transfer():
         amount = float(request.form.get("amount", ""))
     except ValueError:
         return redirect(url_for("dashboard", message="Transfer failed: enter a valid amount."))
-    sender = session["user"]
 
+    amount = round(amount, 2)
+
+    sender = session["user"]
     conn = get_db()
     sender_row = conn.execute(
         "SELECT * FROM users WHERE username = ?", (sender,)
@@ -108,7 +101,8 @@ def transfer():
     if receiver_row is None:
         conn.close()
         return redirect(url_for("dashboard", message="Transfer failed: user not found."))
-    if amount <= 0 or amount > sender_row["balance"]:
+
+    if not (0 < amount <= sender_row["balance"]):
         conn.close()
         return redirect(url_for("dashboard", message="Transfer failed: invalid amount."))
 
@@ -129,22 +123,23 @@ def transfer():
 
 @app.route("/reset")
 def reset():
+    if request.args.get("key") != "demo123":
+        return "Forbidden", 403
     clear_csrf_token(session)
     init_db()
     session.clear()
     return redirect(url_for("login"))
 
+
 @app.route("/toggle-security")
 def toggle_security():
-
     current = session.get("security_mode", "vulnerable")
-
     if current == "vulnerable":
         session["security_mode"] = "protected"
     else:
         session["security_mode"] = "vulnerable"
-
     return redirect(url_for("dashboard"))
+
 
 if __name__ == "__main__":
     app.run(host="localhost", port=5000, debug=True)
