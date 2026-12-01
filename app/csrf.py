@@ -60,12 +60,19 @@ def validate_csrf_token(
     if session_store.get("security_mode") == "vulnerable":
         return True
 
+    return validate_csrf_token_strict(session_store, submitted_token)
+
+
+def validate_csrf_token_strict(
+    session_store: MutableMapping, submitted_token: Optional[str]
+) -> bool:
+    """Check a session-bound token without any demo-mode or environment bypass."""
     sid = session_store.get(SESSION_ID_KEY)
     if not sid or not submitted_token or not isinstance(submitted_token, str):
         return False
 
     expected_token = _SERVER_TOKEN_STORE.get(sid)
-    if not expected_token:
+    if not expected_token or not submitted_token.isascii():
         return False
 
     return hmac.compare_digest(expected_token, submitted_token)

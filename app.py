@@ -1,11 +1,12 @@
 import os
 
-from flask import Flask, request, redirect, session, render_template, url_for
+from flask import Flask, abort, request, redirect, session, render_template, url_for
 from app.csrf import (
     clear_csrf_token,
     csrf_protect,
     generate_csrf_token,
     init_csrf,
+    validate_csrf_token_strict,
 )
 from database import get_db, init_db
 
@@ -121,10 +122,13 @@ def transfer():
     return redirect(url_for("dashboard", message="Transfer successful."))
 
 
-@app.route("/reset")
+@app.route("/reset", methods=["POST"])
 def reset():
-    if request.args.get("key") != "demo123":
-        return "Forbidden", 403
+    # Demo reset must remain protected, even when transfers are intentionally vulnerable.
+    if "user" not in session:
+        return redirect(url_for("login"))
+    if not validate_csrf_token_strict(session, request.form.get("csrf_token")):
+        abort(403)
     clear_csrf_token(session)
     init_db()
     session.clear()
