@@ -31,6 +31,28 @@ body {
     opacity: 0.8;
 }
 
+/* Keep the protected reset form looking like the other header links. */
+.header-reset-form {
+    margin-left: 20px;
+}
+
+.header-reset-form .header-reset-button {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    color: white;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.header-reset-form .header-reset-button:hover {
+    background: transparent;
+    color: #d4e4ff;
+    opacity: 0.8;
+}
+
 .container {
     width: 900px;
     max-width: 95%;
