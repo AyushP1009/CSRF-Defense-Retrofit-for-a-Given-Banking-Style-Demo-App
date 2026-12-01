@@ -1,10 +1,17 @@
 import os
 
 from flask import Flask, request, redirect, session, render_template, url_for
+from app.csrf import (
+    clear_csrf_token,
+    csrf_protect,
+    generate_csrf_token,
+    init_csrf,
+)
 from database import get_db, init_db
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "demo-secret-key")
+init_csrf(app)
 
 
 @app.route("/")
@@ -20,16 +27,18 @@ def login():
     if request.method == "POST":
         username = request.form["username"]
         password = request.form["password"]
-
         conn = get_db()
         user = conn.execute(
             "SELECT * FROM users WHERE username = ? AND password = ?",
             (username, password),
         ).fetchone()
         conn.close()
-
         if user:
+            session.clear()
+            generate_csrf_token(session, force_regenerate=True)
             session["user"] = user["username"]
+            if "security_mode" not in session:
+                session["security_mode"] = "vulnerable"
             return redirect(url_for("dashboard"))
         error = "Wrong username or password."
     return render_template("login.html", error=error)
@@ -37,6 +46,7 @@ def login():
 
 @app.route("/logout")
 def logout():
+    clear_csrf_token(session)
     session.clear()
     return redirect(url_for("login"))
 
@@ -45,7 +55,6 @@ def logout():
 def dashboard():
     if "user" not in session:
         return redirect(url_for("login"))
-
     conn = get_db()
     user = conn.execute(
         "SELECT * FROM users WHERE username = ?", (session["user"],)
@@ -55,12 +64,19 @@ def dashboard():
         (session["user"], session["user"]),
     ).fetchall()
     conn.close()
-
     message = request.args.get("message")
-    return render_template("dashboard.html", user=user, history=history, message=message)
+    print("Security Mode:", session.get("security_mode"))
+    return render_template(
+        "dashboard.html",
+        user=user,
+        history=history,
+        message=message,
+        security_mode=session.get("security_mode", "vulnerable")
+    )
 
 
 @app.route("/transfer", methods=["POST"])
+@csrf_protect
 def transfer():
     if "user" not in session:
         return redirect(url_for("login"))
@@ -109,10 +125,21 @@ def transfer():
 def reset():
     if request.args.get("key") != "demo123":
         return "Forbidden", 403
+    clear_csrf_token(session)
     init_db()
     session.clear()
     return redirect(url_for("login"))
 
 
+@app.route("/toggle-security")
+def toggle_security():
+    current = session.get("security_mode", "vulnerable")
+    if current == "vulnerable":
+        session["security_mode"] = "protected"
+    else:
+        session["security_mode"] = "vulnerable"
+    return redirect(url_for("dashboard"))
+
+
 if __name__ == "__main__":
-    app.run(port=5000, debug=True)
+    app.run(host="localhost", port=5000, debug=True)
